@@ -1700,4 +1700,4 @@ function paint(){S.querySelectorAll('.seg').forEach(function(g){var v=cur(g.data
 S.addEventListener('click',function(e){if(e.target===S||e.target.closest('.x')){S.classList.remove('on');return}var b=e.target.closest('.seg button');if(!b)return;var k=b.parentNode.dataset.k;try{localStorage.setItem(k,b.dataset.v)}catch(_){}
  if(k==='havo-mode'){var H=document.documentElement;H.classList.remove('hday','hnight');H.classList.add(b.dataset.v==='night'?'hnight':'hday')}
  if(k==='havo-goal'&&window.havoPaintStats)havoPaintStats();paint()});
-window.havoOpenSettings=function(){paint();S.classList.add('on')}})();</script><script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script></body></html>
+window.havoOpenSettings=function(){paint();S.classList.add('on')}})();</script><script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script><script defer src="/_vercel/insights/script.js"></script><script defer src="/_vercel/speed-insights/script.js"></script></body></html>
