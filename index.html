@@ -1649,8 +1649,8 @@ setInterval(async function(){if(!UID)return;var cur;try{cur=localStorage.getItem
  var add=Object.keys(b).filter(function(k){return b[k]&&!a[k]}).map(function(k){return{user_id:UID,set_name:k}}),rem=Object.keys(a).filter(function(k){return a[k]&&!b[k]});
  if(add.length)await sb.from('done_sets').upsert(add);for(var i=0;i<rem.length;i++)await sb.from('done_sets').delete().eq('user_id',UID).eq('set_name',rem[i])},1500);
 var _m=window.havoMascot;window.havoMascot=function(sc,n){if(UID&&window.HMODE==='quiz')sb.from('quiz_results').insert({user_id:UID,set_name:String(window.LASTK),score:sc,total:n}).then(function(){});return _m&&_m.apply(this,arguments)};
-async function onUser(u){if(!u){UID=null;window.havoUID=null;window.havoStatsReset&&havoStatsReset();try{localStorage.removeItem(K);localStorage.removeItem(DK)}catch(_){}lastDone='{}';paint();show('up');return}
- UID=u.id;window.havoUID=u.id;window.havoStatsLoad&&havoStatsLoad();var name=(u.user_metadata&&(u.user_metadata.full_name||u.user_metadata.name))||u.email.split('@')[0];
+async function onUser(u){if(!u){UID=null;window.havoUID=null;window.havoStatsReset&&havoStatsReset();window.havoWordsReset&&havoWordsReset();try{localStorage.removeItem(K);localStorage.removeItem(DK)}catch(_){}lastDone='{}';paint();show('up');return}
+ UID=u.id;window.havoUID=u.id;window.havoStatsLoad&&havoStatsLoad();window.havoWordsLoad&&havoWordsLoad();var name=(u.user_metadata&&(u.user_metadata.full_name||u.user_metadata.name))||u.email.split('@')[0];
  try{var p=await sb.from('profiles').select('full_name').eq('id',u.id).maybeSingle();if(p.data&&p.data.full_name)name=p.data.full_name}catch(_){}
  try{localStorage.setItem(K,JSON.stringify({name:name,email:u.email}))}catch(_){}paint();if(A.dataset.m!=='reset')hide();loadData()}
 if(sb){sb.auth.onAuthStateChange(function(ev,session){if(ev==='PASSWORD_RECOVERY'){show('reset');msg('Type your new password');return}setTimeout(function(){onUser(session&&session.user)},0)})}
@@ -1701,4 +1701,22 @@ function paint(){S.querySelectorAll('.seg').forEach(function(g){var v=cur(g.data
 S.addEventListener('click',function(e){if(e.target===S||e.target.closest('.x')){S.classList.remove('on');return}var b=e.target.closest('.seg button');if(!b)return;var k=b.parentNode.dataset.k;try{localStorage.setItem(k,b.dataset.v)}catch(_){}
  if(k==='havo-mode'){var H=document.documentElement;H.classList.remove('hday','hnight');H.classList.add(b.dataset.v==='night'?'hnight':'hday')}
  if(k==='havo-goal'&&window.havoPaintStats)havoPaintStats();paint()});
-window.havoOpenSettings=function(){paint();S.classList.add('on')}})();</script><script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script><script defer src="/_vercel/insights/script.js"></script><script defer src="/_vercel/speed-insights/script.js"></script></body></html>
+window.havoOpenSettings=function(){paint();S.classList.add('on')}})();</script><script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script><script defer src="/_vercel/insights/script.js"></script><script defer src="/_vercel/speed-insights/script.js"></script><script>(function(){
+var AK='havo-added-words',DK='havo-decks',MY='My words';
+function rd(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}}
+function snap(){return JSON.stringify([rd(AK),rd(DK)])}
+function rows(){var u=window.havoUID,out=[];rd(AK).forEach(function(w){if(w&&w[0])out.push({user_id:u,set_name:MY,word:w[0],meaning:w[1]||''})});rd(DK).forEach(function(d){(d.list||[]).forEach(function(w){if(w&&w[0])out.push({user_id:u,set_name:d.name,word:w[0],meaning:w[1]||''})})});return out}
+var last=null,ready=false;
+async function push(){var s=window.havoSB;if(!s||!window.havoUID||!ready)return;var cur=snap();if(cur===last)return;var r=rows();last=cur;if(!r.length)return;
+ for(var i=0;i<r.length;i+=200){await s.from('user_words').upsert(r.slice(i,i+200),{onConflict:'user_id,set_name,word',ignoreDuplicates:true})}}
+window.havoWordsLoad=async function(){var s=window.havoSB;if(!s||!window.havoUID)return;
+ var q=await s.from('user_words').select('set_name,word,meaning').order('id');if(q.error){ready=true;return}
+ var before=snap(),added=rd(AK),decks=rd(DK);
+ function hasA(w){return added.some(function(x){return x[0].toLowerCase()===w.toLowerCase()})}
+ q.data.forEach(function(r){if(r.set_name===MY){if(!hasA(r.word))added.push([r.word,r.meaning||''])}else{var d=decks.find(function(x){return x.name===r.set_name});if(!d){d={name:r.set_name,list:[]};decks.push(d)}if(!d.list.some(function(x){return x[0].toLowerCase()===r.word.toLowerCase()}))d.list.push([r.word,r.meaning||''])}});
+ try{localStorage.setItem(AK,JSON.stringify(added));localStorage.setItem(DK,JSON.stringify(decks))}catch(e){}
+ ready=true;await push();
+ if(snap()!==before&&!sessionStorage.getItem('havo-wsync')){try{sessionStorage.setItem('havo-wsync','1')}catch(e){}location.reload()}};
+window.havoWordsReset=function(){ready=false;last=null;var had=rd(AK).length||rd(DK).length;try{localStorage.removeItem(AK);localStorage.removeItem(DK);sessionStorage.removeItem('havo-wsync')}catch(e){}if(had)location.reload()};
+setInterval(push,2000);
+})();</script></body></html>
