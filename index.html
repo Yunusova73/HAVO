@@ -1,8 +1,8 @@
 <!doctype html><html><head>
 <link rel="preload" as="image" href="assets/e5ecc8846d.webp" fetchpriority="high"><link rel="preload" as="image" href="assets/21a9542d70.webp"><link rel="preload" as="image" href="assets/50f974e5ee.svg"><link rel="preconnect" href="https://rwpjhzxmoavjuzsnglbh.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#1f3f86">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HAVO">
@@ -629,8 +629,6 @@ window.havoCustomNames=()=>CUSTOM.map(c=>c.name);window.havoAddToDeck=function(n
 function havoParts(name,list,icon,bp){if(list.length<=10)return[{id:name,icon,list,bp}];const out=[];for(let p=0;p*10<list.length;p++)out.push({id:name+" · Part "+(p+1),icon,list:list.slice(p*10,p*10+10),bp});return out}
 function decks(){const L=lib();return [
  ...Array.from({length:Math.ceil(SAMPLE["SAT words"].length/10)},(_,p)=>({id:"SAT · Part "+(p+1),icon:"book",list:SAMPLE["SAT words"].slice(p*10,p*10+10),bp:"left top"})),
- {id:"IELTS",icon:"globe",list:SAMPLE["IELTS"],bp:"60% 20%"},
- {id:"Everyday English",icon:"chat",list:SAMPLE["Everyday English"],bp:"30% 60%"},
  ...CUSTOM.flatMap(c=>havoParts(c.name,c.list,"book","center")),
  ...havoParts("My words",L.slice(8),"star","80% 40%"),
  {id:"All flashcards",icon:"all",wide:true,list:null}]}
@@ -1724,12 +1722,13 @@ async function push(){var s=window.havoSB;if(!s||!window.havoUID||!ready)return;
  try{for(var i=0;i<r.length;i+=200){var x=await s.from('user_words').upsert(r.slice(i,i+200),{onConflict:'user_id,set_name,word',ignoreDuplicates:true});if(x.error){ok=false;console.warn('HAVO words sync:',x.error.message);break}}}catch(e){ok=false;console.warn('HAVO words sync:',e)}push.busy=false;if(ok)last=cur}
 window.havoWordsLoad=async function(){var s=window.havoSB;if(!s||!window.havoUID)return;
  var q=await s.from('user_words').select('set_name,word,meaning').order('id');if(q.error){ready=true;return}
+ var OK='havo-words-owner',own=null;try{own=localStorage.getItem(OK)}catch(e){}if(own&&own!==window.havoUID){try{localStorage.removeItem(AK);localStorage.removeItem(DK)}catch(e){}}try{localStorage.setItem(OK,window.havoUID)}catch(e){}
  var before=snap(),added=rd(AK),decks=rd(DK);
  function hasA(w){return added.some(function(x){return x[0].toLowerCase()===w.toLowerCase()})}
  q.data.forEach(function(r){if(r.set_name===MY){if(!hasA(r.word))added.push([r.word,r.meaning||''])}else{var d=decks.find(function(x){return x.name===r.set_name});if(!d){d={name:r.set_name,list:[]};decks.push(d)}if(!d.list.some(function(x){return x[0].toLowerCase()===r.word.toLowerCase()}))d.list.push([r.word,r.meaning||''])}});
  try{localStorage.setItem(AK,JSON.stringify(added));localStorage.setItem(DK,JSON.stringify(decks))}catch(e){}
  ready=true;await push();
  if(snap()!==before&&!sessionStorage.getItem('havo-wsync')){try{sessionStorage.setItem('havo-wsync','1')}catch(e){}location.reload()}};
-window.havoWordsReset=function(){ready=false;last=null;var had=rd(AK).length||rd(DK).length;try{localStorage.removeItem(AK);localStorage.removeItem(DK);sessionStorage.removeItem('havo-wsync')}catch(e){}if(had)location.reload()};
+window.havoWordsReset=function(){ready=false;last=null;var had=rd(AK).length||rd(DK).length;try{localStorage.removeItem(AK);localStorage.removeItem(DK);localStorage.removeItem('havo-words-owner');sessionStorage.removeItem('havo-wsync')}catch(e){}if(had)location.reload()};
 setInterval(push,2000);
 })();</script></body></html>
