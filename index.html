@@ -486,7 +486,7 @@ html,body{background:#13285d!important}
 </div>
 </div>
 </div><div id="decks" class="off"><div class="dkhead"><button class="dkback" id="dkback" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button><div><div class="dklab">Learn</div><div class="dktitle">Flashcards</div></div></div>
-<div class="dkbody"><div class="srch dksrch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="dq" type="search" placeholder="Search all flashcards" autocomplete="off"><button id="dkadd" class="addb" aria-label="Add a flashcard"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div class="dkbody"><div class="srch dksrch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="dq" type="search" placeholder="Search groups" autocomplete="off"><button id="dkadd" class="addb" aria-label="Add a flashcard"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
 <div id="dkres" class="dkres" style="display:none"></div>
 <div class="dksec">Choose a set to learn</div><div id="dkgrid" class="dkgrid"></div></div></div><div id="rv" class="off bg0"><div class="rvhead"><div style="width:38px;height:38px;border-radius:11px;background:#087ca7;display:flex;align-items:center;justify-content:center"><div style="width:20px;height:20px;border:2px solid #f4ce6a;transform:rotate(45deg);display:flex;align-items:center;justify-content:center"><div style="width:9px;height:9px;background:#075878"></div></div></div><div><div style="font-weight:800;font-size:16px">HAVO</div><div style="font-size:9px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:rgba(255,255,255,.65)">Daily review</div></div><div class="closex"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></div></div>
 <div class="prog"><span id="cnt">1 of 8</span><div class="track"><div id="bar" class="fill"></div></div></div>
@@ -636,8 +636,10 @@ function drawGrid(){const ds=decks();const total=allCards().length;
  $$("dkgrid").innerHTML=ds.map((d,k)=>{const n=d.list?d.list.length:total;return `<button class="dk${d.wide?' wide':''}${n?'':' empty'}" data-k="${k}" style="--bp:${d.bp||'center'}"><span class="ico">${ICON[d.icon]}</span><span class="nm">${esc(d.id)}</span><span class="ct">${n?n+(n===1?' card':' cards'):'Tap + to add your first card'}</span></button>`}).join("")}
 function hl(t,q){const e=esc(t);const i=t.toLowerCase().indexOf(q);if(i<0)return e;return esc(t.slice(0,i))+"<mark>"+esc(t.slice(i,i+q.length))+"</mark>"+esc(t.slice(i+q.length))}
 function drawRes(){const q=$$("dq").value.trim().toLowerCase();const box=$$("dkres");if(!q){box.style.display="none";return}
- const r=allCards().filter(o=>o.w[0].toLowerCase().includes(q)||o.w[1].toLowerCase().includes(q));box.style.display="block";
- box.innerHTML=r.length?r.map(o=>`<div class="wrow"><button class="wspk" data-say="${esc(o.w[0])}">${VOL}</button><div style="flex:1;min-width:0"><div style="font-family:'DM Serif Display',serif;font-size:17px;color:#193d4b">${hl(o.w[0],q)}</div><div style="font-size:12px;color:#5f7882">${hl(o.w[1],q)}</div></div><span class="tag">${esc(o.deck)}</span></div>`).join(""):`<div class="none">No flashcards found. <a href="#" id="dkaddq">Add “${esc($$("dq").value.trim())}”</a></div>`}
+ const G=new Map();decks().forEach((d,k)=>{const n=d.id.replace(/ · Part \d+$/,""),key=n==="SAT"?"SAT words":n;const g=G.get(key)||{key,k,parts:0,cards:0};g.parts+=/ · Part \d+$/.test(d.id)?1:0;g.cards+=(d.list||[]).length;G.set(key,g)});
+ const r=[...G.values()].filter(g=>g.key.toLowerCase().includes(q));box.style.display="block";
+ box.innerHTML=r.length?r.map(g=>`<div class="wrow"><div style="flex:1;min-width:0;overflow-wrap:anywhere"><div style="font-family:'DM Serif Display',serif;font-size:17px;color:#193d4b">${hl(g.key,q)}</div><div style="font-size:12px;color:#5f7882">${g.cards} cards${g.parts?" · "+g.parts+" parts":""}</div></div><button type="button" class="tag" style="border:0;cursor:pointer;padding:9px 14px" data-group="${esc(g.key)}" data-k="${g.k}" data-parts="${g.parts}">Open</button></div>`).join(""):`<div class="none">No groups with this name in your sets.</div>`}
+$$("dkres").addEventListener("click",e=>{const b=e.target.closest("[data-group]");if(!b)return;$$("dq").value="";$$("dq").dispatchEvent(new Event("input"));if(+b.dataset.parts)window.havoOpenGroup(b.dataset.group);else startDeck(+b.dataset.k)});
 function openDecks(){restore();drawGrid();drawRes();show("decks")}
 function restore(){if(FULL){words.length=0;FULL.forEach(w=>words.push(w));FULL=null}}
 function startDeck(k){const d=k==='c'?window.havoExtra:decks()[k];const list=d.list||allCards().map(o=>o.w);if(!list.length){$$("addbtn").click();return}
@@ -1657,6 +1659,7 @@ window.addEventListener('click',function(e){var t=e.target;if(!t.closest)return;
  e.preventDefault();e.stopImmediatePropagation();
  if(x){var set=x.dataset.set;if(confirm('Delete “'+set+'” and all its cards? This cannot be undone.'))window.havoDeleteGroup(set).then(apply);return}
  VIEW=h?h.dataset.key:null;apply();if(h){window.scrollTo(0,0);var d=document.getElementById('decks');d&&d.scrollTo&&d.scrollTo(0,0)}},true);
+window.havoOpenGroup=function(k){VIEW=k;apply();window.scrollTo(0,0)};
 var _o=window.havoOpenDecks;window.havoOpenDecks=function(){VIEW=null;var r=_o.apply(this,arguments);setTimeout(apply,0);return r};
 new MutationObserver(function(){if(!document.querySelector('#dkgrid .hpbar'))apply()}).observe(document.getElementById('dkgrid'),{childList:true});
 setInterval(apply,400);})();</script><script>(function(){var N=["Cards done. Now prove it in the quiz 😏","Okay, you studied… but did you really? Quiz time.","Flashcards were the warm-up. The quiz is the main event 🎤","Think you remember them? The quiz says: bet.","Lock it in — take the quiz 🔒","Real ones test themselves. Quiz?","Studying is cute. Passing the quiz is cuter 💅","Don't leave it on read — take the quiz 👀"];
@@ -1803,9 +1806,10 @@ async function view(c,wrap,b){if(wrap.dataset.open){wrap.dataset.open='';wrap.la
 async function load(){var s=window.havoSB,n=++seq,me=window.havoUID,t=q.value.trim();if(!s||!me||t.length<2)return hide();
  var r=await s.rpc('list_public_sets',{q:t});if(n!==seq||me!==window.havoUID)return;
  if(r.error){console.warn('HAVO community:',r.error.message);return hide()}
+ var found=r.data.filter(function(c){return String(c.set_name).toLowerCase().indexOf(t.toLowerCase())>=0});
  box.innerHTML='';head.hidden=false;box.style.display='block';
- if(!r.data.length){var no=el('div','','No community sets found.');no.className='none';box.appendChild(no);return}
- r.data.forEach(function(c){var wrap=el('div'),row=el('div');row.className='wrow';var tx=el('div','flex:1;min-width:0;overflow-wrap:anywhere');
+ if(!found.length){var no=el('div','','No community sets found.');no.className='none';box.appendChild(no);return}
+ found.forEach(function(c){var wrap=el('div'),row=el('div');row.className='wrow';var tx=el('div','flex:1;min-width:0;overflow-wrap:anywhere');
   tx.appendChild(el('div',"font-family:'DM Serif Display',serif;font-size:17px;color:#193d4b",c.set_name));
   var who=[c.full_name,c.username?'@'+c.username:''].filter(Boolean).join(' · ')||'HAVO user';
   tx.appendChild(el('div','font-size:12px;color:#5f7882',who+' · '+c.cards+(Number(c.cards)===1?' card':' cards')));
