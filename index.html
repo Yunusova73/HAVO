@@ -1635,9 +1635,10 @@ var BIN='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="cur
 function done(){try{return JSON.parse(localStorage.getItem('havo-done-sets')||'{}')}catch(e){return{}}}
 function name(c){var n=c.querySelector('.nm');return n?n.textContent.trim():''}
 function bin(el,set){if(el.querySelector('.hdel'))return;var x=document.createElement('span');x.className='hdel';x.setAttribute('role','button');x.setAttribute('aria-label','Delete group');x.dataset.set=set;x.innerHTML=BIN;el.appendChild(x);el.classList.add('hasdel')}
+function pen(el,set){if(el.querySelector('.hedit'))return;var x=document.createElement('span');x.className='hedit';x.setAttribute('role','button');x.setAttribute('aria-label','Edit cards');x.dataset.set=set;x.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>';el.appendChild(x);el.classList.add('hasedit')}
 function apply(){var g=document.getElementById('dkgrid');if(!g)return;var own=window.havoCustomNames?havoCustomNames():[],G=new Map();
  g.querySelectorAll('.dk').forEach(function(c){var n=name(c),m=n.match(/^(.*) · Part \d+$/);
-  if(!m){if(own.indexOf(n)>=0)bin(c,n);return}
+  if(!m){if(own.indexOf(n)>=0){bin(c,n);pen(c,n)}else if(n==='My words'&&/^\d/.test(c.querySelector('.ct').textContent)){pen(c,n);c.classList.add('hasdel')}return}
   var key=m[1]==='SAT'?SAT:m[1];if(!G.has(key))G.set(key,[]);G.get(key).push(c)});
  if(VIEW!==null&&!G.has(VIEW))VIEW=null;
  g.querySelectorAll('.hgrp').forEach(function(h){if(!G.has(h.dataset.key))h.remove()});
@@ -1649,13 +1650,14 @@ function apply(){var g=document.getElementById('dkgrid');if(!g)return;var own=wi
   if(!grp){grp=document.createElement('button');grp.type='button';grp.className='hgrp';grp.dataset.key=key;g.insertBefore(grp,parts[0])}
   var sig=total+'/'+parts.length+'/'+nd;if(grp.dataset.h!==sig){grp.dataset.h=sig;
    grp.innerHTML='<span class="pg" style="--d:'+Math.round(nd/parts.length*100)+'"></span><div class="tx"><b></b><span>'+total+' cards · '+parts.length+' parts · '+nd+' done</span></div><span class="ar">›</span>';
-   grp.querySelector('b').textContent=key;if(own.indexOf(key)>=0)bin(grp,key)}});
+   grp.querySelector('b').textContent=key;if(own.indexOf(key)>=0){bin(grp,key);pen(grp,key)}else if(key==='My words'){pen(grp,key);grp.classList.add('hasdel')}}});
  g.querySelectorAll('.dk:not(.hpart)').forEach(function(c){c.classList.toggle('hoff',VIEW!==null)});
  var bar=g.querySelector('.hpbar');if(!bar){bar=document.createElement('div');bar.className='hpbar';bar.innerHTML='<button type="button" aria-label="Back to sets">‹</button><b></b><span></span>';g.insertBefore(bar,g.firstChild)}
  if(bar.querySelector('b').textContent!==(VIEW||''))bar.querySelector('b').textContent=VIEW||'';
  bar.querySelector('span').textContent=info;
  g.classList.toggle('hg-groups',VIEW===null);g.classList.toggle('hg-parts',VIEW!==null)}
-window.addEventListener('click',function(e){var t=e.target;if(!t.closest)return;var x=t.closest('#dkgrid .hdel'),h=t.closest('#dkgrid .hgrp'),back=t.closest('#dkgrid .hpbar button');if(!x&&!h&&!back)return;
+window.addEventListener('click',function(e){var t=e.target;if(!t.closest)return;var ed=t.closest('#dkgrid .hedit');if(ed){e.preventDefault();e.stopImmediatePropagation();window.havoEditSet(ed.dataset.set);return}
+ var x=t.closest('#dkgrid .hdel'),h=t.closest('#dkgrid .hgrp'),back=t.closest('#dkgrid .hpbar button');if(!x&&!h&&!back)return;
  e.preventDefault();e.stopImmediatePropagation();
  if(x){var set=x.dataset.set;if(confirm('Delete “'+set+'” and all its cards? This cannot be undone.'))window.havoDeleteGroup(set).then(apply);return}
  VIEW=h?h.dataset.key:null;apply();if(h){window.scrollTo(0,0);var d=document.getElementById('decks');d&&d.scrollTo&&d.scrollTo(0,0)}},true);
@@ -1765,6 +1767,20 @@ window.havoDeleteGroup=async function(name){var s=window.havoSB;
   try{var D=JSON.parse(localStorage.getItem('havo-done-sets')||'{}');Object.keys(D).forEach(function(k){if(k===name||(k.indexOf(name+' · Part ')===0))delete D[k]});localStorage.setItem('havo-done-sets',JSON.stringify(D))}catch(e){}
   say('Group deleted')}catch(e){console.warn('HAVO delete:',e);say('Couldn’t delete. Check your internet.')}
  push.busy=false};
+window.havoGetSet=function(name){var l=name===MY?rd(AK):((rd(DK).find(function(d){return d.name===name})||{}).list||[]);return l.map(function(w){return[w[0],w[1]||'']})};
+window.havoSaveSet=async function(name,cards){var s=window.havoSB,u=window.havoUID;if(!s||!u)throw new Error('offline');
+ while(push.busy)await new Promise(function(r){setTimeout(r,200)});push.busy=true;
+ try{var old=window.havoGetSet(name),kept={};
+  var t=function(){return s.from('user_words')},ok=function(x){if(x.error)throw x.error};
+  var gone=old.filter(function(w){return!cards.some(function(c){return c.from===w[0]})}).map(function(w){return w[0]});
+  for(var i=0;i<gone.length;i+=100)ok(await t().delete().eq('user_id',u).eq('set_name',name).in('word',gone.slice(i,i+100)));
+  for(var j=0;j<cards.length;j++){var c=cards[j],o=old.find(function(w){return w[0]===c.from});
+   if(o&&(o[0]!==c.word||o[1]!==c.meaning))ok(await t().update({word:c.word,meaning:c.meaning}).eq('user_id',u).eq('set_name',name).eq('word',c.from))}
+  var rows=cards.map(function(c){return{user_id:u,set_name:name,word:c.word,meaning:c.meaning}});
+  for(var k=0;k<rows.length;k+=200)ok(await t().upsert(rows.slice(k,k+200),{onConflict:'user_id,set_name,word',ignoreDuplicates:true}));
+  var list=cards.map(function(c){return[c.word,c.meaning]});
+  if(name===MY)localStorage.setItem(AK,JSON.stringify(list));else{var D=rd(DK);D.forEach(function(d){if(d.name===name)d.list=list});localStorage.setItem(DK,JSON.stringify(D))}
+  location.reload()}catch(e){push.busy=false;throw e}};
 window.havoWordsLoad=async function(){var s=window.havoSB;if(!s||!window.havoUID)return;
  var q=await s.from('user_words').select('set_name,word,meaning').order('id');if(q.error){ready=true;return}
  var OK='havo-words-owner',own=null;try{own=localStorage.getItem(OK)}catch(e){}if(own&&own!==window.havoUID){try{localStorage.removeItem(AK);localStorage.removeItem(DK)}catch(e){}}try{localStorage.setItem(OK,window.havoUID)}catch(e){}
@@ -1840,4 +1856,39 @@ window.havoType=function(id,qa){var box=document.getElementById(id);if(!box)retu
   $('imtxt').placeholder=qa?'What is inflation?\nA general rise in prices.\n\nWhat is GDP?\nThe value of all final goods and services.':'word - meaning\nword: meaning\nword = meaning\nword – meaning'}};
 document.getElementById('addtype').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var qa=b.dataset.t==='qa',g=document.getElementById('ng');havoType('addtype',qa);
  if(qa?/^my words$/i.test(g.value.trim()):/\(Q&A\)/.test(g.value)){g.value=qa?'':'My words';g.dispatchEvent(new Event('input'))}});
+</script><style>
+html body #dkgrid .hgrp span.hedit,html body #dkgrid .dk span.hedit{position:absolute!important;left:auto!important;right:96px!important;top:50%!important;margin:-16px 0 0!important;width:32px!important;height:32px!important;padding:0!important;border-radius:50%!important;display:flex!important;align-items:center!important;justify-content:center!important;color:#193d4b!important;background:rgba(25,61,75,.1)!important;z-index:3;cursor:pointer}
+html body #dkgrid .hedit svg{width:17px!important;height:17px!important}
+html body #dkgrid .dk.hasedit .nm,html body #dkgrid .dk.hasedit .ct{margin-right:84px!important}
+html body #dkgrid .hgrp.hasedit{padding-right:138px!important}
+#hedit{position:fixed;inset:0;z-index:99999;background:#eef4fa;color:#193d4b;display:flex;justify-content:center;font-family:Manrope,sans-serif}
+#hedit .in{width:100%;max-width:520px;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(14px + env(safe-area-inset-bottom,0px));box-sizing:border-box;min-height:0}
+#hedit h3{margin:0 0 10px;font-size:20px;overflow-wrap:anywhere}
+#hedit .ls{flex:1;overflow-y:auto;min-height:0}
+#hedit .c{display:flex;gap:8px;background:#fff;border-radius:16px;padding:10px;margin-bottom:8px}
+#hedit .c>div{flex:1;min-width:0}
+#hedit textarea{width:100%;box-sizing:border-box;border:1px solid #c5d3de;border-radius:10px;padding:8px;font:16px Manrope,sans-serif;color:#193d4b;background:#fff;resize:vertical;margin:3px 0}
+#hedit button{border:0;border-radius:14px;padding:12px;font:700 14px Manrope,sans-serif;cursor:pointer;background:#dbe6ef;color:#193d4b}
+#hedit .c button{align-self:flex-start;padding:6px 11px}
+#hedit .er{color:#a5485a;font-size:13px;min-height:18px;margin:6px 0}
+#hedit .bt{display:flex;gap:8px}#hedit .bt button{flex:1}#hedit .bt .sv{background:#193d4b;color:#fff}
+</style><script>
+window.havoEditSet=function(name){if(document.getElementById('hedit'))return;
+ function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;if(t==='button')e.type='button';return e}
+ var o=el('div');o.id='hedit';var box=el('div','in'),ls=el('div','ls'),er=el('div','er'),changed=false;o.appendChild(box);
+ function row(w,m,from){var c=el('div','c'),d=el('div'),a=el('textarea'),b=el('textarea'),x=el('button','','×');
+  a.rows=1;b.rows=2;a.value=w;b.value=m;a.placeholder='Word or question';b.placeholder='Meaning or answer';x.setAttribute('aria-label','Remove card');
+  x.onclick=function(){c.remove();changed=true};d.appendChild(a);d.appendChild(b);c.appendChild(d);c.appendChild(x);c.dataset.from=from;ls.appendChild(c);return a}
+ window.havoGetSet(name).forEach(function(w){row(w[0],w[1],w[0])});ls.addEventListener('input',function(){changed=true});
+ var add=el('button','','+ Add card');add.onclick=function(){var a=row('','','');changed=true;a.focus();ls.scrollTop=ls.scrollHeight};
+ var bt=el('div','bt'),no=el('button','','Cancel'),sv=el('button','sv','Save changes');
+ no.onclick=function(){if(!changed||confirm('Leave without saving your changes?'))o.remove()};
+ sv.onclick=async function(){var cards=[],seen=new Set(),bad='';
+  ls.querySelectorAll('.c').forEach(function(c){var t=c.querySelectorAll('textarea'),w=t[0].value.trim(),m=t[1].value.trim();if(!w&&!m&&!c.dataset.from)return;
+   if(!w||!m)bad='Fill in both sides of every card.';else if(seen.has(w.toLowerCase()))bad='Two cards have the same first side: '+w;seen.add(w.toLowerCase());cards.push({word:w,meaning:m,from:c.dataset.from})});
+  if(!bad&&!cards.length)bad='Keep at least one card. To remove everything, delete the group.';
+  if(bad){er.textContent=bad;return}
+  sv.disabled=true;er.textContent='Saving…';
+  try{await window.havoSaveSet(name,cards)}catch(e){console.warn('HAVO edit:',e);sv.disabled=false;er.textContent='Couldn’t save. Check your internet and try again.'}};
+ bt.appendChild(no);bt.appendChild(sv);[el('h3','',name),ls,add,er,bt].forEach(function(n){box.appendChild(n)});add.style.marginTop='8px';document.body.appendChild(o)};
 </script></body></html>
